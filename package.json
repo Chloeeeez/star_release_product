@@ -1,0 +1,8 @@
+{
+  "name": "starrelease",
+  "version": "1.0.0",
+  "description": "星释 - 情绪太空舱应用",
+  "scripts": {
+    "build": "mkdir -p dist && cp index.html dist/"
+  }
+}

@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>星释 StarRelease · 情绪太空舱</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-deep: #0A071F;
+      --bg-darker: #05030F;
+      --primary: #9D6CFF;
+      --primary-glow: rgba(157, 108, 255, 0.6);
+      --accent: #7B61FF;
+      --accent-glow: rgba(123, 97, 255, 0.5);
+      --flame-core: #FFD1FF;
+      --text-primary: #FFFFFF;
+      --text-secondary: #D1C4E9;
+      --text-muted: rgba(255,255,255,0.5);
+      --emotion-work: #3B4F6B;
+      --emotion-love: #9B7CB6;
+      --emotion-family: #D4A574;
+      --emotion-self: #6B8B8C;
+      --emotion-social: #7A8B7A;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Noto Sans SC', sans-serif; background: var(--bg-deep); color: var(--text-primary); }
+    canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; }
+    .app-container { position: relative; z-index: 10; width: 100%; height: 100%; display: flex; flex-direction: column; }
+    .page { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1); display: flex; flex-direction: column; overflow-y: auto; }
+    .page.active { opacity: 1; visibility: visible; z-index: 5; }
+    .launch-page { padding-bottom: 120px; }
+    .launch-header { text-align: center; padding: 25px 20px 8px; }
+    .logo { font-family: 'Orbitron', sans-serif; font-size: 26px; font-weight: 900; background: linear-gradient(135deg, var(--primary), #FFD1FF, var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; text-shadow: 0 0 50px var(--primary-glow); margin-bottom: 6px; }
+    .tagline { font-size: 13px; color: var(--text-secondary); letter-spacing: 2px; }
+    .launch-content { flex: 1; padding: 8px 20px; max-width: 480px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 18px; }
+    .input-section { position: relative; }
+    .thought-input-wrapper { position: relative; }
+    .thought-input { width: 100%; height: 130px; padding: 18px; border-radius: 18px; border: 2px solid rgba(157, 108, 255, 0.4); background: rgba(10, 7, 31, 0.9); color: var(--text-primary); font-size: 14px; line-height: 1.6; resize: none; outline: none; transition: all 0.3s; font-family: inherit; }
+    .thought-input::placeholder { color: rgba(209, 196, 233, 0.5); font-style: italic; }
+    .thought-input:focus { border-color: var(--primary); box-shadow: 0 0 35px var(--primary-glow), inset 0 0 25px rgba(157, 108, 255, 0.1); }
+    .input-glow { position: absolute; inset: -6px; border-radius: 24px; background: linear-gradient(135deg, var(--primary), var(--accent)); opacity: 0; z-index: -1; filter: blur(25px); transition: opacity 0.4s; pointer-events: none; }
+    .thought-input:focus ~ .input-glow { opacity: 0.5; }
+    .char-counter { position: absolute; right: 14px; bottom: 10px; font-size: 11px; color: var(--text-muted); }
+    .captured-text-preview { position: absolute; top: -30px; left: 50%; transform: translateX(-50%); background: rgba(157, 108, 255, 0.2); border: 1px solid var(--primary); border-radius: 20px; padding: 4px 14px; font-size: 12px; color: var(--flame-core); opacity: 0; transition: opacity 0.3s; white-space: nowrap; max-width: 90%; overflow: hidden; text-overflow: ellipsis; }
+    .captured-text-preview.show { opacity: 1; }
+    .section-label { font-size: 13px; color: var(--text-secondary); margin-bottom: 10px; display: block; }
+    .emotion-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .emotion-btn { padding: 10px 4px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.02); color: var(--text-secondary); cursor: pointer; transition: all 0.3s; font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+    .emotion-btn:hover { transform: translateY(-2px); background: rgba(255,255,255,0.05); }
+    .emotion-btn.selected { border-color: var(--primary); background: rgba(157, 108, 255, 0.15); box-shadow: 0 0 20px rgba(157, 108, 255, 0.4); }
+    .emotion-btn[data-emotion="work"].selected { border-color: var(--emotion-work); background: rgba(59,79,107,0.25); }
+    .emotion-btn[data-emotion="love"].selected { border-color: var(--emotion-love); background: rgba(155,124,182,0.25); }
+    .emotion-btn[data-emotion="family"].selected { border-color: var(--emotion-family); background: rgba(212,165,116,0.25); }
+    .emotion-btn[data-emotion="self"].selected { border-color: var(--emotion-self); background: rgba(107,139,140,0.25); }
+    .emotion-btn[data-emotion="social"].selected { border-color: var(--emotion-social); background: rgba(122,139,122,0.25); }
+    .emotion-icon { font-size: 18px; }
+    .intensity-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .intensity-label { font-size: 13px; color: var(--text-secondary); }
+    .intensity-hint { font-size: 12px; color: var(--primary); font-weight: 500; }
+    .rocket-stage { display: flex; justify-content: center; align-items: flex-end; height: 90px; margin-bottom: 12px; position: relative; }
+    .rocket-container { position: relative; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+    .rocket-body { font-size: 48px; filter: drop-shadow(0 0 20px var(--primary)); transition: font-size 0.4s; }
+    .rocket-container[data-intensity="1"] .rocket-body { font-size: 36px; }
+    .rocket-container[data-intensity="2"] .rocket-body { font-size: 48px; }
+    .rocket-container[data-intensity="3"] .rocket-body { font-size: 60px; }
+    .rocket-container[data-intensity="4"] .rocket-body { font-size: 72px; }
+    .rocket-container[data-intensity="5"] .rocket-body { font-size: 84px; }
+    .rocket-flame-container { position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%); display: flex; gap: 3px; opacity: 0; transition: opacity 0.3s; }
+    .rocket-container.ready .rocket-flame-container { opacity: 1; }
+    .flame { width: 10px; height: 18px; background: linear-gradient(to top, #FF6B35, #FFD700, #FFD1FF); border-radius: 50% 50% 30% 30%; animation: flame-dance 0.12s infinite alternate; }
+    .flame:nth-child(2) { height: 24px; animation-delay: 0.04s; }
+    .flame:nth-child(3) { height: 18px; animation-delay: 0.08s; }
+    @keyframes flame-dance { 0% { transform: scaleY(1) scaleX(1); opacity: 0.9; } 100% { transform: scaleY(1.3) scaleX(0.85); opacity: 1; } }
+    .intensity-slider-container { position: relative; padding: 8px 0; }
+    .intensity-slider { width: 100%; height: 10px; -webkit-appearance: none; appearance: none; background: linear-gradient(to right, #6B8B8C, #7A8B7A, #D4A574, #9B7CB6, #9D6CFF); border-radius: 5px; outline: none; cursor: pointer; }
+    .intensity-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #fff, #FFD1FF); cursor: pointer; box-shadow: 0 0 25px var(--primary-glow), 0 0 50px rgba(157, 108, 255, 0.3); transition: all 0.2s; }
+    .intensity-slider::-webkit-slider-thumb:hover { transform: scale(1.15); box-shadow: 0 0 35px var(--primary-glow), 0 0 60px rgba(157, 108, 255, 0.5); }
+    .intensity-labels { display: flex; justify-content: space-between; margin-top: 8px; font-size: 10px; color: var(--text-muted); }
+    .launch-btn-section { padding: 0 8px; margin-bottom: 16px; }
+    .launch-btn { width: 100%; height: 70px; border-radius: 50px; border: none; background: linear-gradient(135deg, #7B61FF, #9D6CFF, #B794FF); color: white; font-size: 18px; font-weight: 700; font-family: 'Orbitron', sans-serif; letter-spacing: 3px; cursor: pointer; position: relative; overflow: hidden; transition: all 0.3s; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 10px 40px rgba(157, 108, 255, 0.4); }
+    .launch-btn::before { content: ''; position: absolute; inset: -4px; border-radius: 54px; background: linear-gradient(135deg, var(--primary), var(--accent), #FFD1FF); z-index: -1; filter: blur(30px); opacity: 0.7; transition: opacity 0.3s; }
+    .launch-btn:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 15px 55px rgba(157, 108, 255, 0.6); }
+    .launch-btn:hover:not(:disabled)::before { opacity: 1; }
+    .launch-btn:disabled { opacity: 0.35; cursor: not-allowed; filter: grayscale(50%) brightness(0.7); box-shadow: none; }
+    .launch-btn.ready { animation: btn-ready-pulse 1.2s ease-in-out infinite; }
+    @keyframes btn-ready-pulse { 0%, 100% { box-shadow: 0 10px 40px rgba(157, 108, 255, 0.4), 0 0 30px rgba(157, 108, 255, 0.2); transform: scale(1); } 50% { box-shadow: 0 15px 60px rgba(157, 108, 255, 0.6), 0 0 50px rgba(157, 108, 255, 0.4); transform: scale(1.02); } }
+    .launch-btn .btn-flames { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); display: flex; gap: 5px; opacity: 0; transition: opacity 0.3s; }
+    .launch-btn.ready .btn-flames { opacity: 1; }
+    .btn-flame { width: 14px; height: 22px; background: linear-gradient(to top, #FF6B35, #FFD700, #FFD1FF); border-radius: 50% 50% 30% 30%; animation: btn-flame-rise 0.15s infinite alternate; }
+    .btn-flame:nth-child(2) { height: 30px; animation-delay: 0.05s; }
+    .btn-flame:nth-child(3) { height: 22px; animation-delay: 0.1s; }
+    @keyframes btn-flame-rise { 0% { transform: scaleY(1); } 100% { transform: scaleY(1.25); } }
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 85px; padding: 12px 20px 24px; background: linear-gradient(to top, var(--bg-deep) 85%, transparent); z-index: 100; display: flex; justify-content: space-around; align-items: flex-end; }
+    .nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--text-muted); cursor: pointer; border: none; background: none; padding: 6px 12px; border-radius: 12px; transition: all 0.3s; }
+    .nav-item:hover { background: rgba(255,255,255,0.05); }
+    .nav-item.active { color: var(--primary); }
+    .nav-icon { font-size: 24px; }
+    .nav-label { font-size: 11px; font-weight: 500; }
+    .launch-overlay { position: fixed; inset: 0; background: var(--bg-darker); z-index: 1000; opacity: 0; visibility: hidden; transition: opacity 0.3s; overflow: hidden; }
+    .launch-overlay.active { opacity: 1; visibility: visible; }
+    .launch-animation-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+    .countdown-display { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); z-index: 50; font-family: 'Orbitron', sans-serif; font-size: 140px; font-weight: 900; background: linear-gradient(135deg, #9D6CFF, #FFD1FF, #7B61FF); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; filter: drop-shadow(0 0 60px var(--primary-glow)) drop-shadow(0 0 120px rgba(157, 108, 255, 0.5)); opacity: 0; animation: countdown-appear 0.3s ease-out forwards; }
+    @keyframes countdown-appear { 0% { transform: translate(-50%, -50%) scale(0); opacity: 0; } 30% { transform: translate(-50%, -50%) scale(1.5); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+    .takeoff-rocket { position: absolute; bottom: 25%; left: 50%; transform: translateX(-50%); font-size: 70px; z-index: 40; opacity: 0; filter: drop-shadow(0 0 30px var(--primary)) drop-shadow(0 0 60px var(--primary-glow)); }
+    .success-panel { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; z-index: 60; opacity: 0; }
+    .success-panel.show { animation: success-emerge 0.6s ease-out forwards; }
+    @keyframes success-emerge { 0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; } 60% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+    .success-star { font-size: 90px; animation: star-twinkle 1.5s ease-in-out infinite; }
+    @keyframes star-twinkle { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.15) rotate(5deg); } }
+    .success-title { font-family: 'Orbitron', sans-serif; font-size: 28px; font-weight: 700; background: linear-gradient(135deg, #FFD1FF, #9D6CFF); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin: 12px 0 6px; }
+    .success-sub { font-size: 14px; color: var(--text-secondary); }
+    .star-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.88); backdrop-filter: blur(25px); z-index: 2000; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: all 0.3s; }
+    .star-modal.active { opacity: 1; visibility: visible; }
+    .star-modal-content { background: rgba(10, 7, 31, 0.95); border: 2px solid rgba(157, 108, 255, 0.4); border-radius: 24px; padding: 26px; max-width: 340px; width: 90%; transform: scale(0.9); transition: transform 0.3s; }
+    .star-modal.active .star-modal-content { transform: scale(1); }
+    .modal-emotion-header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+    .modal-emotion-icon { width: 50px; height: 50px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+    .modal-emotion-name { font-size: 17px; font-weight: 600; }
+    .modal-intensity-dots { display: flex; gap: 5px; margin-top: 5px; }
+    .intensity-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.25); }
+    .intensity-dot.active { background: var(--primary); box-shadow: 0 0 10px var(--primary-glow); }
+    .modal-thought { padding: 16px; background: rgba(0,0,0,0.35); border-radius: 14px; margin-bottom: 16px; }
+    .modal-thought p { font-size: 14px; line-height: 1.6; color: var(--text-primary); }
+    .modal-time { text-align: center; font-size: 12px; color: var(--text-muted); margin-bottom: 18px; }
+    .modal-close-btn { width: 100%; padding: 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: var(--text-primary); font-size: 14px; cursor: pointer; transition: all 0.3s; }
+    .modal-close-btn:hover { background: rgba(255,255,255,0.1); }
+    .nebula-page { padding-bottom: 100px; }
+    .nebula-header { display: flex; align-items: center; justify-content: space-between; padding: 20px; background: linear-gradient(to bottom, rgba(10, 7, 31, 0.95), transparent); }
+    .nebula-title { font-family: 'Orbitron', sans-serif; font-size: 18px; font-weight: 700; background: linear-gradient(135deg, var(--primary), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .star-count-badge { font-size: 12px; color: var(--text-secondary); background: rgba(157, 108, 255, 0.2); padding: 5px 12px; border-radius: 16px; border: 1px solid rgba(157, 108, 255, 0.3); }
+    .nebula-canvas-wrapper { position: fixed; inset: 0; z-index: 1; }
+    .constellation-toggle { position: fixed; top: 75px; right: 20px; padding: 6px 12px; border-radius: 6px; border-width: 1px; border-style: solid; border-color: rgb(234, 179, 8); background: rgba(10, 7, 31, 0.85); color: #f9e71f; font-size: 12px; cursor: pointer; z-index: 20; transition: all 0.3s; backdrop-filter: blur(10px); }
+    .constellation-toggle.active { border-color: var(--primary); box-shadow: 0 0 25px var(--primary-glow); }
+    .emotion-filter-bar { position: fixed; bottom: 95px; left: 20px; right: 20px; display: flex; gap: 8px; overflow-x: auto; padding: 8px 0; z-index: 15; -webkit-overflow-scrolling: touch; }
+    .emotion-filter-bar::-webkit-scrollbar { display: none; }
+    .filter-chip { flex-shrink: 0; padding: 8px 14px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.12); background: rgba(10, 7, 31, 0.9); color: var(--text-secondary); font-size: 11px; cursor: pointer; transition: all 0.3s; backdrop-filter: blur(10px); }
+    .filter-chip.active { background: linear-gradient(135deg, rgba(157, 108, 255, 0.35), rgba(123, 97, 255, 0.25)); border-color: var(--primary); color: var(--text-primary); box-shadow: 0 0 15px rgba(157, 108, 255, 0.3); }
+    .empty-state { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; z-index: 10; }
+    .empty-icon { font-size: 70px; margin-bottom: 16px; opacity: 0.5; }
+    .empty-message { font-size: 15px; color: var(--text-muted); margin-bottom: 6px; }
+    .empty-hint { font-size: 12px; color: var(--text-muted); opacity: 0.7; }
+    .insights-page { padding-bottom: 100px; }
+    .insights-header { padding: 20px; text-align: center; }
+    .insights-title { font-family: 'Orbitron', sans-serif; font-size: 19px; font-weight: 700; background: linear-gradient(135deg, var(--primary), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .period-switch { display: flex; justify-content: center; gap: 14px; margin-top: 12px; }
+    .period-tab { padding: 6px 18px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.12); background: transparent; color: var(--text-secondary); font-size: 12px; cursor: pointer; transition: all 0.3s; }
+    .period-tab.active { background: linear-gradient(135deg, rgba(157, 108, 255, 0.35), rgba(123, 97, 255, 0.25)); border-color: var(--primary); color: var(--text-primary); }
+    .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 0 20px; margin-bottom: 20px; }
+    .stat-box { background: rgba(10, 7, 31, 0.7); border: 1px solid rgba(157, 108, 255, 0.2); border-radius: 16px; padding: 16px 10px; text-align: center; backdrop-filter: blur(10px); }
+    .stat-number { font-family: 'Orbitron', sans-serif; font-size: 26px; font-weight: 700; background: linear-gradient(135deg, var(--primary), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .stat-label { font-size: 10px; color: var(--text-muted); margin-top: 3px; }
+    .chart-card { background: rgba(10, 7, 31, 0.7); border: 1px solid rgba(157, 108, 255, 0.2); border-radius: 20px; padding: 20px; margin: 0 20px 14px; backdrop-filter: blur(10px); }
+    .chart-header { font-size: 14px; font-weight: 600; color: var(--text-primary); margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+    .emotion-bars { display: flex; flex-direction: column; gap: 10px; }
+    .emotion-bar-row { display: flex; align-items: center; gap: 10px; }
+    .emotion-icon-mini { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 15px; }
+    .bar-track { flex: 1; height: 9px; background: rgba(255,255,255,0.08); border-radius: 5px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 5px; transition: width 0.8s ease-out; }
+    .emotion-count-text { font-size: 12px; color: var(--text-secondary); min-width: 24px; text-align: right; }
+    .intensity-bars { display: flex; align-items: flex-end; justify-content: space-around; height: 90px; padding-top: 14px; }
+    .intensity-bar-item { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+    .intensity-bar-fill { width: 32px; background: linear-gradient(to top, var(--accent), var(--primary)); border-radius: 5px 5px 0 0; transition: height 0.8s ease-out; box-shadow: 0 0 12px var(--primary-glow); }
+    .intensity-number { font-size: 11px; color: var(--text-muted); }
+    .advice-box { background: linear-gradient(135deg, rgba(157, 108, 255, 0.18), rgba(123, 97, 255, 0.12)); border: 1px solid rgba(157, 108, 255, 0.3); border-radius: 18px; padding: 18px; margin: 0 20px; }
+    .advice-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .advice-icon { font-size: 22px; }
+    .advice-title-text { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+    .advice-content-text { font-size: 12px; line-height: 1.7; color: var(--text-secondary); }
+    .constellation-unlock-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); backdrop-filter: blur(25px); z-index: 3000; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+    .constellation-unlock-modal.active { opacity: 1; visibility: visible; }
+    .constellation-unlock-content { background: linear-gradient(135deg, #1A1433E6, #0D0820E6); backdrop-filter: blur(12px); border: 2px solid rgba(157, 108, 255, 0.4); border-radius: 24px; padding: 28px; max-width: 340px; width: 90%; transform: scale(0.8); opacity: 0; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+    .constellation-unlock-modal.active .constellation-unlock-content { transform: scale(1); opacity: 1; }
+    .unlock-title { font-family: 'Orbitron', sans-serif; font-size: 20px; font-weight: 700; background: linear-gradient(90deg, #9D6CFF, #00E5FF); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; text-align: center; margin-bottom: 4px; }
+    .unlock-subtitle { font-size: 13px; color: var(--text-secondary); text-align: center; margin-bottom: 20px; }
+    .constellation-preview { width: 100%; height: 120px; display: flex; align-items: center; justify-content: center; margin-bottom: 18px; position: relative; }
+    .constellation-preview svg { width: 100%; height: 100%; }
+    .constellation-name { font-size: 18px; font-weight: 600; color: var(--text-primary); text-align: center; margin-bottom: 12px; }
+    .constellation-quote { font-size: 13px; line-height: 1.6; color: #E0D4FF; text-align: center; padding: 16px; background: rgba(157, 108, 255, 0.1); border-radius: 14px; margin-bottom: 20px; }
+    .unlock-actions { display: flex; gap: 12px; }
+    .unlock-btn { flex: 1; padding: 12px; border-radius: 12px; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.3s; border: none; }
+    .unlock-btn.primary { background: linear-gradient(135deg, #9D6CFF, #7B61FF); color: white; box-shadow: 0 4px 20px rgba(157, 108, 255, 0.4); }
+    .unlock-btn.primary:hover { transform: translateY(-2px); box-shadow: 0 6px 30px rgba(157, 108, 255, 0.6); }
+    .unlock-btn.secondary { background: rgba(255,255,255,0.08); color: var(--text-secondary); border: 1px solid rgba(255,255,255,0.15); }
+    .unlock-btn.secondary:hover { background: rgba(255,255,255,0.12); }
+    .constellation-line { stroke: #7B61FF80; stroke-width: 1.5; stroke-dasharray: 8 4; fill: none; }
+    .constellation-line.active { stroke: #00E5FF; stroke-dasharray: none; filter: drop-shadow(0 0 6px #00E5FF); }
+    .constellation-star { fill: #9D6CFF; }
+    .constellation-star.main { filter: drop-shadow(0 0 8px #9D6CFF); }
+    .constellation-star.highlight { animation: star-pulse 0.8s ease-in-out infinite; }
+    @keyframes star-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.3); opacity: 0.8; } }
+    .unlocked-constellations { position: fixed; top: 110px; right: 20px; padding: 6px 12px; border-radius: 6px; border: 1.5px solid rgba(0, 229, 255, 0.5); background: rgba(10, 7, 31, 0.85); color: #00E5FF; font-size: 12px; cursor: pointer; z-index: 20; transition: all 0.3s; backdrop-filter: blur(10px); }
+    .unlocked-constellations:hover { box-shadow: 0 0 25px rgba(0, 229, 255, 0.4); }
+    .constellations-list-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); backdrop-filter: blur(25px); z-index: 2500; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: all 0.3s; }
+    .constellations-list-modal.active { opacity: 1; visibility: visible; }
+    .constellations-list-content { background: linear-gradient(135deg, #1A1433E6, #0D0820E6); backdrop-filter: blur(12px); border: 2px solid rgba(157, 108, 255, 0.4); border-radius: 24px; padding: 24px; max-width: 360px; width: 90%; max-height: 70vh; overflow-y: auto; }
+    .constellations-list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .constellations-list-title { font-family: 'Orbitron', sans-serif; font-size: 18px; font-weight: 700; background: linear-gradient(135deg, #9D6CFF, #00E5FF); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .constellations-list-close { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.1); border: none; color: var(--text-secondary); font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .constellations-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .constellation-item { aspect-ratio: 1; border-radius: 16px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; transition: all 0.3s; }
+    .constellation-item.unlocked { background: rgba(157, 108, 255, 0.1); border-color: rgba(157, 108, 255, 0.3); }
+    .constellation-item.unlocked:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(157, 108, 255, 0.3); }
+    .constellation-item.locked { opacity: 0.4; }
+    .constellation-item svg { width: 40px; height: 40px; }
+    .constellation-item-name { font-size: 11px; color: var(--text-secondary); }
+    .constellation-detail-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); backdrop-filter: blur(25px); z-index: 2600; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: all 0.3s; }
+    .constellation-detail-modal.active { opacity: 1; visibility: visible; }
+    .constellation-detail-content { background: linear-gradient(135deg, #1A1433E6, #0D0820E6); backdrop-filter: blur(12px); border: 2px solid rgba(157, 108, 255, 0.4); border-radius: 24px; padding: 28px; max-width: 340px; width: 90%; }
+    .detail-preview { width: 100%; height: 140px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+    .detail-name { font-family: 'Orbitron', sans-serif; font-size: 20px; font-weight: 700; color: var(--text-primary); text-align: center; margin-bottom: 12px; }
+    .detail-quote { font-size: 13px; line-height: 1.6; color: #E0D4FF; text-align: center; padding: 16px; background: rgba(157, 108, 255, 0.1); border-radius: 14px; margin-bottom: 16px; }
+    .detail-unlock-info { font-size: 12px; color: var(--text-muted); text-align: center; }
+    .detail-close-btn { width: 100%; padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.08); color: var(--text-secondary); border: 1px solid rgba(255,255,255,0.15); font-size: 13px; cursor: pointer; margin-top: 16px; }
+    .zodiac-complete-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.95); backdrop-filter: blur(30px); z-index: 4000; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; }
+    .zodiac-complete-modal.active { opacity: 1; visibility: visible; }
+    .zodiac-complete-content { text-align: center; padding: 40px; }
+    .zodiac-complete-icon { font-size: 120px; animation: zodiac-pulse 2s ease-in-out infinite; margin-bottom: 20px; }
+    @keyframes zodiac-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+    .zodiac-complete-title { font-family: 'Orbitron', sans-serif; font-size: 28px; font-weight: 700; background: linear-gradient(90deg, #9D6CFF, #00E5FF, #9D6CFF); background-size: 200% auto; -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; animation: gradient-shift 3s linear infinite; margin-bottom: 12px; }
+    @keyframes gradient-shift { 0% { background-position: 0% center; } 100% { background-position: 200% center; } }
+    .zodiac-complete-quote { font-size: 14px; line-height: 1.7; color: #E0D4FF; max-width: 280px; margin: 0 auto; }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas"></canvas>
+  <div class="app-container">
+    <div class="page active launch-page" id="launch-page">
+      <div class="launch-header">
+        <div class="logo">星释 STARRELEASE</div>
+        <div class="tagline">把烦恼发射去太空，宇宙帮你化解</div>
+      </div>
+      <div class="launch-content">
+        <div class="input-section">
+          <div class="captured-text-preview" id="captured-text"></div>
+          <div class="thought-input-wrapper">
+            <textarea class="thought-input" id="thought-input" placeholder="今天，我不开心的是..." maxlength="500"></textarea>
+            <div class="input-glow"></div>
+            <div class="char-counter"><span id="char-count">0</span>/500</div>
+          </div>
+        </div>
+        <div class="emotion-section">
+          <span class="section-label">选择情绪标签</span>
+          <div class="emotion-grid" id="emotion-grid">
+            <button class="emotion-btn" data-emotion="work"><span class="emotion-icon">🏢</span><span>工作</span></button>
+            <button class="emotion-btn" data-emotion="love"><span class="emotion-icon">💔</span><span>感情</span></button>
+            <button class="emotion-btn" data-emotion="family"><span class="emotion-icon">🏠</span><span>家庭</span></button>
+            <button class="emotion-btn" data-emotion="self"><span class="emotion-icon">😔</span><span>自我</span></button>
+            <button class="emotion-btn" data-emotion="social"><span class="emotion-icon">🌍</span><span>社会</span></button>
+          </div>
+        </div>
+        <div class="intensity-section">
+          <div class="intensity-header">
+            <span class="intensity-label">情绪强度</span>
+            <span class="intensity-hint" id="intensity-hint">轻愁</span>
+          </div>
+          <div class="rocket-stage">
+            <div class="rocket-container ready" id="rocket-container" data-intensity="1">
+              <div class="rocket-body">🚀</div>
+              <div class="rocket-flame-container">
+                <div class="flame"></div>
+                <div class="flame"></div>
+                <div class="flame"></div>
+              </div>
+            </div>
+          </div>
+          <div class="intensity-slider-container">
+            <input type="range" class="intensity-slider" id="intensity-slider" min="1" max="5" value="1">
+          </div>
+          <div class="intensity-labels">
+            <span>轻愁</span>
+            <span>重压，一键炸飞！</span>
+          </div>
+        </div>
+        <div class="launch-btn-section">
+          <button class="launch-btn" id="launch-btn" disabled>
+            <span class="btn-flames">
+              <span class="btn-flame"></span>
+              <span class="btn-flame"></span>
+              <span class="btn-flame"></span>
+            </span>
+            <span>🚀</span>
+            <span>发射烦恼</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="page nebula-page" id="nebula-page">
+      <div class="nebula-header">
+        <span class="nebula-title">🌌 我的星云馆</span>
+        <span class="star-count-badge" id="nebula-star-count">0 颗星星</span>
+      </div>
+      <div class="nebula-canvas-wrapper">
+        <canvas id="nebula-canvas"></canvas>
+      </div>
+      <button class="constellation-toggle" id="constellation-toggle">星轨连线</button>
+      <button class="unlocked-constellations" id="unlocked-constellations-btn">解锁星座</button>
+      <div class="emotion-filter-bar" id="emotion-filter-bar">
+        <button class="filter-chip active" data-filter="all">全部</button>
+        <button class="filter-chip" data-filter="work">🏢 工作</button>
+        <button class="filter-chip" data-filter="love">💔 感情</button>
+        <button class="filter-chip" data-filter="family">🏠 家庭</button>
+        <button class="filter-chip" data-filter="self">😔 自我</button>
+        <button class="filter-chip" data-filter="social">🌍 社会</button>
+      </div>
+      <div class="empty-state" id="nebula-empty">
+        <div class="empty-icon">🌟</div>
+        <div class="empty-message">你的星云还是空的</div>
+        <div class="empty-hint">发射第一颗星星吧</div>
+      </div>
+    </div>
+    <div class="page insights-page" id="insights-page">
+      <div class="insights-header">
+        <div class="insights-title">📊 情绪洞察室</div>
+        <div class="period-switch">
+          <button class="period-tab active" data-period="day">今日</button>
+          <button class="period-tab" data-period="week">本周</button>
+        </div>
+      </div>
+      <div class="stats-row">
+        <div class="stat-box"><div class="stat-number" id="stats-total">0</div><div class="stat-label">发射总数</div></div>
+        <div class="stat-box"><div class="stat-number" id="stats-avg">0</div><div class="stat-label">平均强度</div></div>
+        <div class="stat-box"><div class="stat-number" id="stats-top">-</div><div class="stat-label">最高情绪</div></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header">📈 情绪分布</div>
+        <div class="emotion-bars" id="emotion-chart"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header">💪 强度分布</div>
+        <div class="intensity-bars" id="intensity-chart"></div>
+      </div>
+      <div class="advice-box">
+        <div class="advice-header"><span class="advice-icon">💡</span><span class="advice-title-text">心理建议</span></div>
+        <div class="advice-content-text" id="advice-text">暂无数据，开始记录你的情绪吧</div>
+      </div>
+    </div>
+  </div>
+  <div class="bottom-nav">
+    <button class="nav-item active" data-page="launch"><span class="nav-icon">🚀</span><span class="nav-label">发射</span></button>
+    <button class="nav-item" data-page="nebula"><span class="nav-icon">🌌</span><span class="nav-label">星云</span></button>
+    <button class="nav-item" data-page="insights"><span class="nav-icon">📊</span><span class="nav-label">洞察</span></button>
+  </div>
+  <div class="launch-overlay" id="launch-overlay">
+    <canvas id="launch-canvas" class="launch-animation-canvas"></canvas>
+    <div class="countdown-display" id="countdown-display">3</div>
+    <div class="takeoff-rocket" id="takeoff-rocket">🚀</div>
+    <div class="success-panel" id="success-panel">
+      <div class="success-star">✨</div>
+      <div class="success-title">烦恼已发射至深空</div>
+      <div class="success-sub">你已轻装上阵 ✨</div>
+    </div>
+  </div>
+  <div class="star-modal" id="star-modal">
+    <div class="star-modal-content">
+      <div class="modal-emotion-header">
+        <div class="modal-emotion-icon" id="modal-emotion-icon">💗</div>
+        <div><div class="modal-emotion-name" id="modal-emotion-name">感情人际</div>
+          <div class="modal-intensity-dots" id="modal-intensity-dots"></div>
+        </div>
+      </div>
+      <div class="modal-thought"><p id="modal-thought-text">这里显示烦恼内容</p></div>
+      <div class="modal-time" id="modal-time">2024年1月1日 12:00</div>
+      <button class="modal-close-btn" id="modal-close-btn">关闭</button>
+    </div>
+  </div>
+  <div class="constellation-unlock-modal" id="constellation-unlock-modal">
+    <div class="constellation-unlock-content">
+      <div class="unlock-title">✨ 解锁新星座</div>
+      <div class="unlock-subtitle">你的情绪星星拼成了新的星座</div>
+      <div class="constellation-preview" id="unlock-preview"></div>
+      <div class="constellation-name" id="unlock-name">白羊座</div>
+      <div class="constellation-quote" id="unlock-quote">勇敢是你最亮的星，每一次直面烦恼，都是向光而行</div>
+      <div class="unlock-actions">
+        <button class="unlock-btn primary" id="save-quote-btn">收藏物语</button>
+        <button class="unlock-btn secondary" id="close-unlock-btn">关闭</button>
+      </div>
+    </div>
+  </div>
+  <div class="constellations-list-modal" id="constellations-list-modal">
+    <div class="constellations-list-content">
+      <div class="constellations-list-header">
+        <span class="constellations-list-title">✨ 我的星座馆</span>
+        <button class="constellations-list-close" id="close-constellations-btn">✕</button>
+      </div>
+      <div class="constellations-grid" id="constellations-grid"></div>
+    </div>
+  </div>
+  <div class="constellation-detail-modal" id="constellation-detail-modal">
+    <div class="constellation-detail-content">
+      <div class="detail-preview" id="detail-preview"></div>
+      <div class="detail-name" id="detail-name">白羊座</div>
+      <div class="detail-quote" id="detail-quote">勇敢是你最亮的星</div>
+      <div class="detail-unlock-info" id="detail-unlock-info">已解锁</div>
+      <button class="detail-close-btn" id="close-detail-btn">关闭</button>
+    </div>
+  </div>
+  <div class="zodiac-complete-modal" id="zodiac-complete-modal">
+    <div class="zodiac-complete-content">
+      <div class="zodiac-complete-icon">🌌</div>
+      <div class="zodiac-complete-title">黄道十二宫点亮</div>
+      <div class="zodiac-complete-quote">所有被你接纳的情绪，都成了照亮你的宇宙</div>
+    </div>
+  </div>
+  <script>
+    const EMOTIONS={work:{icon:'🏢',name:'工作学业',color:'#3B4F6B'},love:{icon:'💔',name:'感情人际',color:'#9B7CB6'},family:{icon:'🏠',name:'家庭生活',color:'#D4A574'},self:{icon:'😔',name:'自我情绪',color:'#6B8B8C'},social:{icon:'🌍',name:'社会环境',color:'#7A8B7A'}};
+    const INTENSITY_HINTS=['','轻愁','些许不快','有些沉重','压力山大','重压，一键炸飞！'];
+    const ADVICE_TEMPLATES={work:'工作压力是现代人常见的困扰。建议你尝试将大任务分解为小目标，每完成一个就给自己一点奖励。适当休息和运动也能有效缓解工作焦虑。',love:'人际关系需要双方共同维护。不妨主动表达你的感受，同时也倾听对方的想法。记住，爱自己是一切美好关系的基础。',family:'家人是最亲近的人。当出现分歧时，尝试换位思考。抽时间和家人一起做一些轻松的活动，增进彼此的理解和感情。',self:'学会接纳自己的情绪，无论是正面还是负面的。尝试冥想或深呼吸，给自己一些独处的时间来倾听内心的声音。',social:'社会环境的影响有时难以避免。试着找到属于自己的小圈子，找到志同道合的朋友。记住，你不需要讨好所有人。'};
+    const CONSTELLATIONS={
+      aries:{name:'白羊座',starsNeeded:3,quote:'勇敢是你最亮的星，每一次直面烦恼，都是向光而行',category:'入门',svg:'<svg viewBox="0 0 100 100"><polygon class="constellation-star main" points="50,15 35,60 50,45 65,60"/><line class="constellation-line" x1="50" y1="15" x2="50" y2="45"/><line class="constellation-line" x1="50" y1="45" x2="35" y2="60"/><line class="constellation-line" x1="50" y1="45" x2="65" y2="60"/></svg>'},
+      taurus:{name:'金牛座',starsNeeded:4,quote:'慢下来的温柔，也是一种力量，接纳所有情绪，你正在慢慢发光',category:'初级',svg:'<svg viewBox="0 0 100 100"><polygon class="constellation-star main" points="30,40 70,40 75,70 25,70"/><line class="constellation-line" x1="30" y1="40" x2="70" y2="40"/><line class="constellation-line" x1="70" y1="40" x2="75" y2="70"/><line class="constellation-line" x1="75" y1="70" x2="25" y2="70"/><line class="constellation-line" x1="25" y1="70" x2="30" y2="40"/></svg>'},
+      gemini:{name:'双子座',starsNeeded:5,quote:'你不必永远向阳，允许情绪的两面，都是真实的你',category:'初级',svg:'<svg viewBox="0 0 100 100"><circle class="constellation-star main" cx="35" cy="30" r="5"/><circle class="constellation-star main" cx="35" cy="50" r="5"/><circle class="constellation-star main" cx="35" cy="70" r="5"/><circle class="constellation-star main" cx="65" cy="35" r="5"/><circle class="constellation-star main" cx="65" cy="65" r="5"/><line class="constellation-line" x1="35" y1="30" x2="35" y2="70"/><line class="constellation-line" x1="65" y1="35" x2="65" y2="65"/></svg>'},
+      cancer:{name:'巨蟹座',starsNeeded:4,quote:'你的温柔，也该留给自己，那些被你接住的情绪，都成了守护你的星',category:'初级',svg:'<svg viewBox="0 0 100 100"><polygon class="constellation-star main" points="50,25 75,45 70,75 30,75 25,45"/><line class="constellation-line" x1="50" y1="25" x2="75" y2="45"/><line class="constellation-line" x1="75" y1="45" x2="70" y2="75"/><line class="constellation-line" x1="70" y1="75" x2="30" y2="75"/><line class="constellation-line" x1="30" y1="75" x2="25" y2="45"/><line class="constellation-line" x1="25" y1="45" x2="50" y2="25"/></svg>'},
+      leo:{name:'狮子座',starsNeeded:5,quote:'不必强撑光芒，释放所有负面，你本身就足够耀眼',category:'初级',svg:'<svg viewBox="0 0 100 100"><circle class="constellation-star main" cx="50" cy="50" r="8"/><circle class="constellation-star" cx="30" cy="35" r="4"/><circle class="constellation-star" cx="70" cy="35" r="4"/><circle class="constellation-star" cx="25" cy="55" r="4"/><circle class="constellation-star" cx="75" cy="55" r="4"/><line class="constellation-line" x1="50" y1="50" x2="30" y2="35"/><line class="constellation-line" x1="50" y1="50" x2="70" y2="35"/><line class="constellation-line" x1="50" y1="50" x2="25" y2="55"/><line class="constellation-line" x1="50" y1="50" x2="75" y2="55"/></svg>'},
+      virgo:{name:'处女座',starsNeeded:6,quote:'不完美的情绪，也是你的一部分，放过自己，也是一种温柔',category:'中级',svg:'<svg viewBox="0 0 100 100"><polygon class="constellation-star main" points="50,20 70,35 75,60 65,80 35,80 25,60 30,35"/><line class="constellation-line" x1="50" y1="20" x2="70" y2="35"/><line class="constellation-line" x1="70" y1="35" x2="75" y2="60"/><line class="constellation-line" x1="75" y1="60" x2="65" y2="80"/><line class="constellation-line" x1="65" y1="80" x2="35" y2="80"/><line class="constellation-line" x1="35" y1="80" x2="25" y2="60"/><line class="constellation-line" x1="25" y1="60" x2="30" y2="35"/><line class="constellation-line" x1="30" y1="35" x2="50" y2="20"/></svg>'},
+      libra:{name:'天秤座',starsNeeded:4,quote:'不必事事求平衡，允许情绪的起伏，才是完整的你',category:'初级',svg:'<svg viewBox="0 0 100 100"><circle class="constellation-star main" cx="50" cy="30" r="6"/><circle class="constellation-star main" cx="25" cy="70" r="5"/><circle class="constellation-star main" cx="75" cy="70" r="5"/><circle class="constellation-star" cx="50" cy="55" r="4"/><line class="constellation-line" x1="50" y1="30" x2="50" y2="55"/><line class="constellation-line" x1="50" y1="55" x2="25" y2="70"/><line class="constellation-line" x1="50" y1="55" x2="75" y2="70"/></svg>'},
+      scorpio:{name:'天蝎座',starsNeeded:6,quote:'那些被你抛下的负面，都成了照亮你的星光，你比自己想象的更强大',category:'中级',svg:'<svg viewBox="0 0 100 100"><circle class="constellation-star main" cx="75" cy="35" r="6"/><circle class="constellation-star" cx="60" cy="45" r="4"/><circle class="constellation-star" cx="45" cy="55" r="4"/><circle class="constellation-star" cx="30" cy="65" r="4"/><circle class="constellation-star" cx="20" cy="75" r="4"/><circle class="constellation-star" cx="15" cy="85" r="4"/><line class="constellation-line" x1="75" y1="35" x2="60" y2="45"/><line class="constellation-line" x1="60" y1="45" x2="45" y2="55"/><line class="constellation-line" x1="45" y1="55" x2="30" y2="65"/><line class="constellation-line" x1="30" y1="65" x2="20" y2="75"/><line class="constellation-line" x1="20" y1="75" x2="15" y2="85"/></svg>'},
+      sagittarius:{name:'射手座',starsNeeded:5,quote:'把烦恼抛向宇宙，你永远有向前的勇气，自由的你，正在发光',category:'初级',svg:'<svg viewBox="0 0 100 100"><circle class="constellation-star main" cx="20" cy="50" r="6"/><circle class="constellation-star" cx="35" cy="40" r="4"/><circle class="constellation-star" cx="50" cy="35" r="4"/><circle class="constellation-star" cx="65" cy="45" r="4"/><circle class="constellation-star main" cx="85" cy="60" r="5"/><line class="constellation-line" x1="20" y1="50" x2="35" y2="40"/><line class="constellation-line" x1="35" y1="40" x2="50" y2="35"/><line class="constellation-line" x1="50" y1="35" x2="65" y2="45"/><line class="constellation-line" x1="65" y1="45" x2="85" y2="60"/></svg>'},
+      capricorn:{name:'摩羯座',starsNeeded:6,quote:'你不必独自扛下所有，那些被你释放的情绪，都成了托举你的力量',category:'中级',svg:'<svg viewBox="0 0 100 100"><polygon class="constellation-star main" points="50,20 75,50 50,90 25,50"/><circle class="constellation-star" cx="45" cy="35" r="4"/><circle class="constellation-star" cx="55" cy="35" r="4"/><line class="constellation-line" x1="50" y1="20" x2="75" y2="50"/><line class="constellation-line" x1="75" y1="50" x2="50" y2="90"/><line class="constellation-line" x1="50" y1="90" x2="25" y2="50"/><line class="constellation-line" x1="25" y1="50" x2="50" y2="20"/><line class="constellation-line" x1="50" y1="20" x2="45" y2="35"/><line class="constellation-line" x1="50" y1="20" x2="55" y2="35"/></svg>'},
+      aquarius:{name:'水瓶座',starsNeeded:7,quote:'你的情绪不必被定义，独特的你，自有一片专属的星空',category:'进阶',svg:'<svg viewBox="0 0 100 100"><circle class="constellation-star main" cx="50" cy="25" r="6"/><circle class="constellation-star" cx="30" cy="40" r="4"/><circle class="constellation-star" cx="70" cy="40" r="4"/><circle class="constellation-star" cx="25" cy="60" r="4"/><circle class="constellation-star" cx="75" cy="60" r="4"/><circle class="constellation-star" cx="35" cy="80" r="4"/><circle class="constellation-star" cx="65" cy="80" r="4"/><path class="constellation-line" d="M30,40 Q50,30 70,40 Q50,50 25,60 Q50,55 75,60 Q50,65 35,80 Q50,75 65,80"/></svg>'},
+      pisces:{name:'双鱼座',starsNeeded:7,quote:'你不必消化所有情绪，那些柔软的心事，都成了温柔你的星光',category:'进阶',svg:'<svg viewBox="0 0 100 100"><circle class="constellation-star main" cx="30" cy="35" r="6"/><circle class="constellation-star" cx="20" cy="50" r="4"/><circle class="constellation-star" cx="30" cy="65" r="4"/><circle class="constellation-star" cx="40" cy="55" r="4"/><circle class="constellation-star main" cx="70" cy="65" r="6"/><circle class="constellation-star" cx="80" cy="50" r="4"/><circle class="constellation-star" cx="70" cy="35" r="4"/><path class="constellation-line" d="M20,50 Q30,40 30,35 Q30,50 30,65 Q40,55 30,50"/><path class="constellation-line" d="M80,50 Q70,60 70,65 Q70,50 70,35 Q70,50 80,50"/></svg>'}
+    };
+    let records=[],selectedEmotion=null,currentIntensity=1,currentFilter='all',constellationMode=false,unlockedConstellations=[],savedQuotes=[];
+    function loadRecords(){const stored=localStorage.getItem('starrelease_v4');if(stored)records=JSON.parse(stored);}
+    function saveRecords(){localStorage.setItem('starrelease_v4',JSON.stringify(records));}
+    function loadConstellations(){const stored=localStorage.getItem('starrelease_constellations');if(stored)unlockedConstellations=JSON.parse(stored);}
+    function saveConstellations(){localStorage.setItem('starrelease_constellations',JSON.stringify(unlockedConstellations));}
+    function loadQuotes(){const stored=localStorage.getItem('starrelease_quotes');if(stored)savedQuotes=JSON.parse(stored);}
+    function saveQuotes(){localStorage.setItem('starrelease_quotes',JSON.stringify(savedQuotes));}
+    function checkConstellationUnlock(){const totalStars=records.length;for(const [key,constellation] of Object.entries(CONSTELLATIONS)){if(!unlockedConstellations.includes(key)&&totalStars>=constellation.starsNeeded){unlockedConstellations.push(key);saveConstellations();updateConstellationCount();showConstellationUnlock(key);if(unlockedConstellations.length===12){showZodiacComplete();}return true;}}return false;}
+    function showConstellationUnlock(key){const constellation=CONSTELLATIONS[key];document.getElementById('unlock-preview').innerHTML=constellation.svg.replace(/class="constellation-line"/g,'class="constellation-line active"');document.getElementById('unlock-name').textContent=constellation.name;document.getElementById('unlock-quote').textContent=constellation.quote;document.getElementById('constellation-unlock-modal').classList.add('active');}
+    function closeConstellationUnlock(){document.getElementById('constellation-unlock-modal').classList.remove('active');}
+    function saveQuote(){const quote=document.getElementById('unlock-quote').textContent;const name=document.getElementById('unlock-name').textContent;if(!savedQuotes.find(q=>q.name===name)){savedQuotes.push({name,quote,timestamp:Date.now()});saveQuotes();}closeConstellationUnlock();}
+    function showZodiacComplete(){document.getElementById('zodiac-complete-modal').classList.add('active');setTimeout(()=>{document.getElementById('zodiac-complete-modal').classList.remove('active');},5000);}
+    function updateConstellationCount(){const count=unlockedConstellations.length;document.getElementById('unlocked-constellations-btn').textContent=`解锁星座 (${count})`;}
+    function openConstellationsList(){const grid=document.getElementById('constellations-grid');grid.innerHTML='';for(const [key,constellation] of Object.entries(CONSTELLATIONS)){const isUnlocked=unlockedConstellations.includes(key);const item=document.createElement('div');item.className=`constellation-item ${isUnlocked?'unlocked':'locked'}`;item.dataset.key=key;item.innerHTML=`${isUnlocked?constellation.svg:'<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="8" fill="#7B61FF40"/></svg>'}<div class="constellation-item-name">${constellation.name}</div>`;item.addEventListener('click',()=>openConstellationDetail(key));grid.appendChild(item);}document.getElementById('constellations-list-modal').classList.add('active');}
+    function closeConstellationsList(){document.getElementById('constellations-list-modal').classList.remove('active');}
+    function openConstellationDetail(key){const constellation=CONSTELLATIONS[key];const isUnlocked=unlockedConstellations.includes(key);document.getElementById('detail-preview').innerHTML=isUnlocked?constellation.svg.replace(/class="constellation-line"/g,'class="constellation-line active"'):constellation.svg;document.getElementById('detail-name').textContent=constellation.name;document.getElementById('detail-quote').textContent=isUnlocked?constellation.quote:'继续收集情绪星星来解锁这个星座';document.getElementById('detail-unlock-info').textContent=isUnlocked?'已解锁':`还需要 ${constellation.starsNeeded-records.length} 颗星星`;document.getElementById('constellation-detail-modal').classList.add('active');}
+    function closeConstellationDetail(){document.getElementById('constellation-detail-modal').classList.remove('active');}
+    function initBackgroundCanvas(){const canvas=document.getElementById('bg-canvas'),ctx=canvas.getContext('2d');let width,height,particles=[],stars=[],time=0;const resize=()=>{width=canvas.width=window.innerWidth;height=canvas.height=window.innerHeight;particles=[];for(let i=0;i<50;i++)particles.push({x:Math.random()*width,y:Math.random()*height,size:Math.random()*350+120,vx:(Math.random()-0.5)*0.04,vy:(Math.random()-0.5)*0.04,opacity:Math.random()*0.06+0.02,pulse:Math.random()*Math.PI*2,hue:260+Math.random()*50});stars=[];for(let i=0;i<300;i++)stars.push({x:Math.random()*width,y:Math.random()*height,size:Math.random()*2.2+0.4,twinkle:Math.random()*Math.PI*2,twinkleSpeed:Math.random()*0.025+0.008});};const animate=()=>{time+=0.0015;const bgGrad=ctx.createRadialGradient(width/2,height/2,0,width/2,height/2,Math.max(width,height)/1.1);bgGrad.addColorStop(0,'#150D30');bgGrad.addColorStop(0.4,'#0D0820');bgGrad.addColorStop(1,'#05030F');ctx.fillStyle=bgGrad;ctx.fillRect(0,0,width,height);particles.forEach(p=>{p.x+=p.vx+Math.sin(time*0.35+p.pulse)*0.03;p.y+=p.vy+Math.cos(time*0.28+p.pulse*1.1)*0.03;p.pulse+=0.0015;if(p.x<-p.size)p.x=width+p.size;if(p.x>width+p.size)p.x=-p.size;if(p.y<-p.size)p.y=height+p.size;if(p.y>height+p.size)p.y=-p.size;const pulseSize=p.size*(0.88+Math.sin(p.pulse)*0.18),grad=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,pulseSize);grad.addColorStop(0,`hsla(${p.hue},75%,55%,${p.opacity*1.3})`);grad.addColorStop(0.4,`hsla(${p.hue+12},65%,45%,${p.opacity*0.6})`);grad.addColorStop(1,'transparent');ctx.fillStyle=grad;ctx.beginPath();ctx.arc(p.x,p.y,pulseSize,0,Math.PI*2);ctx.fill();});stars.forEach(s=>{s.twinkle+=s.twinkleSpeed;const twinkleAlpha=0.35+Math.sin(s.twinkle)*0.35;ctx.beginPath();ctx.arc(s.x,s.y,s.size,0,Math.PI*2);ctx.fillStyle=`rgba(255,255,255,${twinkleAlpha})`;ctx.fill();});requestAnimationFrame(animate);};resize();window.addEventListener('resize',resize);animate();}
+    let nebulaAnimationId=null;function initNebulaCanvas(){const canvas=document.getElementById('nebula-canvas');if(!canvas)return;const ctx=canvas.getContext('2d');let width,height,stars=[],bgParticles=[],time=0;if(nebulaAnimationId)cancelAnimationFrame(nebulaAnimationId);const resize=()=>{width=canvas.width=window.innerWidth;height=canvas.height=window.innerHeight;bgParticles=[];for(let i=0;i<30;i++)bgParticles.push({x:Math.random()*width,y:Math.random()*height,size:Math.random()*250+80,vx:(Math.random()-0.5)*0.03,vy:(Math.random()-0.5)*0.03,opacity:Math.random()*0.05+0.015,hue:260+Math.random()*50,pulse:Math.random()*Math.PI*2});createStars();};const createStars=()=>{stars=[];const filteredRecords=currentFilter==='all'?records:records.filter(r=>r.emotion===currentFilter);filteredRecords.forEach((record,index)=>{const angle=(index/Math.max(filteredRecords.length,1))*Math.PI*2,radius=Math.min(width,height)*0.22+Math.random()*Math.min(width,height)*0.22;stars.push({x:width/2+Math.cos(angle)*radius+(Math.random()-0.5)*120,y:height/2+Math.sin(angle)*radius+(Math.random()-0.5)*120,vx:(Math.random()-0.5)*0.2,vy:(Math.random()-0.5)*0.2,size:record.intensity*3.5+6,color:EMOTIONS[record.emotion]?.color||'#9D6CFF',pulse:Math.random()*Math.PI*2,record});});document.getElementById('nebula-empty').style.display=stars.length===0?'block':'none';};const animate=()=>{time+=0.001;ctx.clearRect(0,0,width,height);bgParticles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.pulse+=0.001;if(p.x<-p.size)p.x=width+p.size;if(p.x>width+p.size)p.x=-p.size;if(p.y<-p.size)p.y=height+p.size;if(p.y>height+p.size)p.y=-p.size;const pulseSize=p.size*(0.9+Math.sin(p.pulse)*0.15),grad=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,pulseSize);grad.addColorStop(0,`hsla(${p.hue},70%,50%,${p.opacity})`);grad.addColorStop(1,'transparent');ctx.fillStyle=grad;ctx.beginPath();ctx.arc(p.x,p.y,pulseSize,0,Math.PI*2);ctx.fill();});if(constellationMode&&stars.length>1){ctx.beginPath();ctx.strokeStyle='rgba(157,108,255,0.5)';ctx.lineWidth=2;for(let i=0;i<stars.length-1;i++){ctx.moveTo(stars[i].x,stars[i].y);ctx.lineTo(stars[i+1].x,stars[i+1].y);}ctx.stroke();}stars.forEach(star=>{star.x+=star.vx;star.y+=star.vy;star.pulse+=0.022;if(star.x<star.size||star.x>width-star.size)star.vx*=-1;if(star.y<star.size||star.y>height-star.size)star.vy*=-1;const pulseSize=star.size*(0.88+Math.sin(star.pulse)*0.18),glowGrad=ctx.createRadialGradient(star.x,star.y,0,star.x,star.y,pulseSize*3.5);glowGrad.addColorStop(0,star.color+'60');glowGrad.addColorStop(0.5,star.color+'25');glowGrad.addColorStop(1,'transparent');ctx.fillStyle=glowGrad;ctx.beginPath();ctx.arc(star.x,star.y,pulseSize*3.5,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(star.x,star.y,pulseSize,0,Math.PI*2);ctx.fillStyle=star.color;ctx.fill();ctx.beginPath();ctx.arc(star.x,star.y,pulseSize*0.4,0,Math.PI*2);ctx.fillStyle='#FFFFFF';ctx.fill();});nebulaAnimationId=requestAnimationFrame(animate);};resize();animate();canvas.addEventListener('click',(e)=>{const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;for(const star of stars){const dx=star.x-x,dy=star.y-y;if(Math.sqrt(dx*dx+dy*dy)<star.size*2.5){openStarDetail(star.record);break;}}});}
+    function openStarDetail(record){const emotion=EMOTIONS[record.emotion];document.getElementById('modal-emotion-icon').textContent=emotion.icon;document.getElementById('modal-emotion-icon').style.background=emotion.color+'35';document.getElementById('modal-emotion-name').textContent=emotion.name;document.getElementById('modal-thought-text').textContent=record.thought;const date=new Date(record.timestamp);document.getElementById('modal-time').textContent=`${date.getFullYear()}年${date.getMonth()+1}月${date.getDate()}日 ${date.getHours().toString().padStart(2,'0')}:${date.getMinutes().toString().padStart(2,'0')}`;document.getElementById('modal-intensity-dots').innerHTML=Array(5).fill(0).map((_,i)=>`<div class="intensity-dot ${i<record.intensity?'active':''}"></div>`).join('');document.getElementById('star-modal').classList.add('active');}
+    function closeStarDetail(){document.getElementById('star-modal').classList.remove('active');}
+    function playLaunchAnimation(thought,emotion,intensity){const overlay=document.getElementById('launch-overlay'),canvas=document.getElementById('launch-canvas'),ctx=canvas.getContext('2d'),countdownEl=document.getElementById('countdown-display'),rocketEl=document.getElementById('takeoff-rocket'),successEl=document.getElementById('success-panel');overlay.classList.add('active');let width=canvas.width=window.innerWidth,height=canvas.height=window.innerHeight,particles=[],trailParticles=[],sparkleParticles=[],explosionParticles=[],skyTearWaves=[],phase=0,countdown=3,countdownTimer=null,animationId=null,rocketY=height*0.75,rocketScale=1,rocketCurve=0;function createFlameParticles(){for(let i=0;i<intensity*50;i++)particles.push({x:width/2+(Math.random()-0.5)*60,y:height*0.75,vx:(Math.random()-0.5)*12,vy:Math.random()*8+3,size:Math.random()*18+8,life:1,decay:Math.random()*0.025+0.015,type:'flame',brightness:Math.random()});}function createTrailParticles(){for(let i=0;i<intensity*25;i++){const angle=(Math.random()-0.5)*0.3;trailParticles.push({x:width/2,y:rocketY,vx:Math.sin(angle)*4,vy:Math.cos(angle)*3+1,size:Math.random()*10+4,life:1,decay:0.008,glow:Math.random()>0.7});}}function createSparkleParticles(){for(let i=0;i<intensity*15;i++)sparkleParticles.push({x:width/2+(Math.random()-0.5)*width*0.6,y:rocketY+Math.random()*height*0.3,vx:(Math.random()-0.5)*2,vy:-Math.random()*3-1,size:Math.random()*4+1,life:1,decay:Math.random()*0.01+0.005,twinkle:Math.random()*Math.PI*2});}function createExplosion(){const particleCount=intensity*300;for(let i=0;i<particleCount;i++){const angle=Math.random()*Math.PI*2,speed=Math.random()*18+6;explosionParticles.push({x:width/2,y:height*0.15,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,size:Math.random()*8+3,life:1,decay:Math.random()*0.008+0.004,hue:260+Math.random()*60,sparkle:Math.random()>0.6});}for(let i=0;i<8;i++)skyTearWaves.push({x:width/2,y:0,radius:0,maxRadius:Math.max(width,height)*1.2,speed:12+i*4,opacity:0.7-i*0.08});}function animate(){ctx.clearRect(0,0,width,height);const bgGrad=ctx.createRadialGradient(width/2,height/2,0,width/2,height/2,Math.max(width,height)/1.1);bgGrad.addColorStop(0,'#1a0a35');bgGrad.addColorStop(0.5,'#0D0520');bgGrad.addColorStop(1,'#05030F');ctx.fillStyle=bgGrad;ctx.fillRect(0,0,width,height);if(phase===1){particles.forEach((p,i)=>{p.x+=p.vx;p.y+=p.vy;p.life-=p.decay;p.size*=0.96;if(p.life>0){const grad=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.size);const alpha=p.life*(0.7+p.brightness*0.3);grad.addColorStop(0,`rgba(255,220,255,${alpha})`);grad.addColorStop(0.3,`rgba(200,150,255,${alpha*0.8})`);grad.addColorStop(0.6,`rgba(157,108,255,${alpha*0.5})`);grad.addColorStop(1,'transparent');ctx.fillStyle=grad;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill();}});if(Math.random()>0.6)createFlameParticles();}if(phase===2||phase===3||phase===4){ctx.save();ctx.shadowBlur=40;ctx.shadowColor='#9D6CFF';for(let i=trailParticles.length-1;i>=0;i--){const p=trailParticles[i];p.x+=p.vx;p.y+=p.vy;p.life-=p.decay;p.size*=0.99;if(p.life<=0){trailParticles.splice(i,1);continue;}const grad=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.size*(1+p.life));if(p.glow){ctx.shadowBlur=20;ctx.shadowColor='#FFD1FF';}grad.addColorStop(0,`rgba(255,209,255,${p.life})`);grad.addColorStop(0.4,`rgba(157,108,255,${p.life*0.8})`);grad.addColorStop(0.7,`rgba(123,97,255,${p.life*0.4})`);grad.addColorStop(1,'transparent');ctx.fillStyle=grad;ctx.beginPath();ctx.arc(p.x,p.y,p.size*(1+p.life),0,Math.PI*2);ctx.fill();ctx.shadowBlur=40;}ctx.restore();sparkleParticles.forEach((p,i)=>{p.x+=p.vx;p.y+=p.vy;p.life-=p.decay;p.twinkle+=0.3;if(p.life>0){const twinkleAlpha=0.5+Math.sin(p.twinkle)*0.5;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fillStyle=`rgba(255,255,255,${p.life*twinkleAlpha})`;ctx.shadowBlur=15;ctx.shadowColor='#FFFFFF';ctx.fill();ctx.shadowBlur=0;}});if(phase===2&&Math.random()>0.15)createTrailParticles();if(phase===3&&Math.random()>0.4)createSparkleParticles();if(phase===2){rocketY-=12;rocketCurve+=0.02;if(rocketY<height*0.55)phase=3;}if(phase===3){rocketY-=18;rocketScale*=0.997;rocketCurve+=0.03;if(rocketY<height*0.25)phase=4;}if(phase===4){rocketY-=22;rocketScale*=0.993;rocketCurve+=0.04;if(rocketY<-height*0.2){phase=5;rocketEl.style.opacity='0';createExplosion();}}const rocketX=width/2+Math.sin(rocketCurve)*intensity*15;const rocketSize=(50+intensity*12)*rocketScale;ctx.font=`${rocketSize}px serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowBlur=50;ctx.shadowColor='#9D6CFF';ctx.fillText('🚀',rocketX,rocketY);ctx.shadowBlur=0;}if(phase===5||phase===6||phase===7){explosionParticles.forEach((p,i)=>{p.x+=p.vx;p.y+=p.vy;p.vx*=0.975;p.vy*=0.975;p.life-=p.decay;p.size*=0.99;if(p.life>0){ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);if(p.sparkle){ctx.fillStyle=`rgba(255,255,255,${p.life})`;ctx.shadowBlur=25;ctx.shadowColor='#FFFFFF';}else{ctx.fillStyle=`hsla(${p.hue},85%,70%,${p.life})`;ctx.shadowBlur=20;ctx.shadowColor=`hsla(${p.hue},85%,70%,0.6)`;}ctx.fill();ctx.shadowBlur=0;}});skyTearWaves.forEach((wave,i)=>{if(wave.radius<wave.maxRadius){wave.radius+=wave.speed;ctx.beginPath();ctx.arc(wave.x,wave.y,wave.radius,0,Math.PI*2);ctx.strokeStyle=`rgba(157,108,255,${wave.opacity*(1-wave.radius/wave.maxRadius)})`;ctx.lineWidth=6;ctx.stroke();}});if(phase===5&&explosionParticles.filter(p=>p.life>0.5).length<explosionParticles.length*0.3)phase=6;if(phase===6&&explosionParticles.every(p=>p.life<=0.1))phase=7;if(phase===7){successEl.classList.add('show');setTimeout(()=>{overlay.classList.remove('active');resetLaunchUI();navigateTo('nebula');},2000);}}if(phase<7)animationId=requestAnimationFrame(animate);}function startCountdown(){countdownEl.style.display='block';countdownEl.textContent=countdown;countdownEl.style.animation='none';setTimeout(()=>{countdownEl.style.animation='countdown-appear 0.3s ease-out forwards';},10);countdownTimer=setInterval(()=>{countdown--;if(countdown>0){countdownEl.textContent=countdown;countdownEl.style.animation='none';setTimeout(()=>{countdownEl.style.animation='countdown-appear 0.3s ease-out forwards';},10);}else{clearInterval(countdownTimer);countdownEl.style.display='none';phase=1;rocketEl.style.opacity='1';rocketEl.style.fontSize=`${50+intensity*12}px`;createFlameParticles();animate();setTimeout(()=>{phase=2;rocketEl.style.opacity='0';},800);}},300);}setTimeout(startCountdown,100);}
+    function resetLaunchUI(){document.getElementById('thought-input').value='';document.getElementById('char-count').textContent='0';document.getElementById('launch-btn').disabled=true;document.getElementById('launch-btn').classList.remove('ready');document.getElementById('intensity-slider').value=1;document.getElementById('intensity-hint').textContent=INTENSITY_HINTS[1];document.getElementById('rocket-container').dataset.intensity='1';document.getElementById('captured-text').classList.remove('show');document.querySelectorAll('.emotion-btn').forEach(b=>b.classList.remove('selected'));selectedEmotion=null;currentIntensity=1;document.getElementById('success-panel').classList.remove('show');}
+    function updateInsights(){const today=new Date();today.setHours(0,0,0,0);const weekAgo=new Date(today);weekAgo.setDate(weekAgo.getDate()-7);const isDay=document.querySelector('.period-tab.active').dataset.period==='day',displayRecords=isDay?records.filter(r=>new Date(r.timestamp)>=today):records.filter(r=>new Date(r.timestamp)>=weekAgo);document.getElementById('stats-total').textContent=displayRecords.length;if(displayRecords.length>0){const avgIntensity=(displayRecords.reduce((sum,r)=>sum+r.intensity,0)/displayRecords.length).toFixed(1);document.getElementById('stats-avg').textContent=avgIntensity;const emotionCounts={};displayRecords.forEach(r=>{emotionCounts[r.emotion]=(emotionCounts[r.emotion]||0)+1;});const topEmotion=Object.entries(emotionCounts).sort((a,b)=>b[1]-a[1])[0];document.getElementById('stats-top').textContent=topEmotion?EMOTIONS[topEmotion[0]]?.icon||'-':'-';document.getElementById('emotion-chart').innerHTML=Object.entries(EMOTIONS).map(([key,value])=>{const count=emotionCounts[key]||0,maxCount=Math.max(...Object.values(emotionCounts),1);return`<div class="emotion-bar-row"><div class="emotion-icon-mini" style="background:${value.color}30">${value.icon}</div><div class="bar-track"><div class="bar-fill" style="width:${(count/maxCount)*100}%;background:${value.color}"></div></div><div class="emotion-count-text">${count}</div></div>`;}).join('');const intensityCounts={1:0,2:0,3:0,4:0,5:0};displayRecords.forEach(r=>{intensityCounts[r.intensity]++;});const maxIntensity=Math.max(...Object.values(intensityCounts),1);document.getElementById('intensity-chart').innerHTML=[1,2,3,4,5].map(level=>{const height=(intensityCounts[level]/maxIntensity)*85;return`<div class="intensity-bar-item"><div class="intensity-bar-fill" style="height:${height}px;"></div><div class="intensity-number">${level}</div></div>`;}).join('');const topKey=topEmotion?topEmotion[0]:'self';document.getElementById('advice-text').textContent=ADVICE_TEMPLATES[topKey];}else{document.getElementById('stats-avg').textContent='0';document.getElementById('stats-top').textContent='-';document.getElementById('emotion-chart').innerHTML=Object.entries(EMOTIONS).map(([key,value])=>`<div class="emotion-bar-row"><div class="emotion-icon-mini" style="background:${value.color}30">${value.icon}</div><div class="bar-track"><div class="bar-fill" style="width:0%;"></div></div><div class="emotion-count-text">0</div></div>`).join('');document.getElementById('intensity-chart').innerHTML=[1,2,3,4,5].map(level=>`<div class="intensity-bar-item"><div class="intensity-bar-fill" style="height:0px;"></div><div class="intensity-number">${level}</div></div>`).join('');document.getElementById('advice-text').textContent='暂无数据，开始记录你的情绪吧';}}
+    function updateStarCount(){document.getElementById('nebula-star-count').textContent=`${records.length} 颗星星`;}
+    function navigateTo(page){document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.querySelector(`.nav-item[data-page="${page}"]`).classList.add('active');document.getElementById(`${page}-page`).classList.add('active');if(page==='nebula'){initNebulaCanvas();}else if(page==='insights'){updateInsights();}}
+    function initEventListeners(){document.getElementById('thought-input').addEventListener('input',(e)=>{const count=e.target.value.length;document.getElementById('char-count').textContent=count;const launchBtn=document.getElementById('launch-btn');if(count>0){launchBtn.disabled=false;launchBtn.classList.add('ready');const preview=document.getElementById('captured-text');preview.textContent=e.target.value.substring(0,20)+'...';preview.classList.add('show');}else{launchBtn.disabled=true;launchBtn.classList.remove('ready');document.getElementById('captured-text').classList.remove('show');}});document.querySelectorAll('.emotion-btn').forEach(btn=>{btn.addEventListener('click',(e)=>{const emotion=e.currentTarget.dataset.emotion;if(selectedEmotion===emotion){selectedEmotion=null;e.currentTarget.classList.remove('selected');}else{document.querySelectorAll('.emotion-btn').forEach(b=>b.classList.remove('selected'));selectedEmotion=emotion;e.currentTarget.classList.add('selected');}});});document.getElementById('intensity-slider').addEventListener('input',(e)=>{currentIntensity=parseInt(e.target.value);document.getElementById('intensity-hint').textContent=INTENSITY_HINTS[currentIntensity];document.getElementById('rocket-container').dataset.intensity=currentIntensity;});document.getElementById('launch-btn').addEventListener('click',()=>{const thought=document.getElementById('thought-input').value.trim();if(!thought)return;playLaunchAnimation(thought,selectedEmotion||'self',currentIntensity);setTimeout(()=>{records.push({id:Date.now(),thought,emotion:selectedEmotion||'self',intensity:currentIntensity,timestamp:Date.now()});saveRecords();updateStarCount();initNebulaCanvas();updateInsights();checkConstellationUnlock();},5000);});document.querySelectorAll('.nav-item').forEach(btn=>{btn.addEventListener('click',(e)=>{navigateTo(e.currentTarget.dataset.page);});});document.querySelectorAll('.period-tab').forEach(tab=>{tab.addEventListener('click',(e)=>{document.querySelectorAll('.period-tab').forEach(t=>t.classList.remove('active'));e.currentTarget.classList.add('active');updateInsights();});});document.querySelectorAll('.filter-chip').forEach(chip=>{chip.addEventListener('click',(e)=>{document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));e.currentTarget.classList.add('active');currentFilter=e.currentTarget.dataset.filter;initNebulaCanvas();});});document.getElementById('constellation-toggle').addEventListener('click',(e)=>{constellationMode=!constellationMode;e.currentTarget.classList.toggle('active');initNebulaCanvas();});document.getElementById('unlocked-constellations-btn').addEventListener('click',openConstellationsList);document.getElementById('close-constellations-btn').addEventListener('click',closeConstellationsList);document.getElementById('constellations-list-modal').addEventListener('click',(e)=>{if(e.target===document.getElementById('constellations-list-modal'))closeConstellationsList();});document.getElementById('close-detail-btn').addEventListener('click',closeConstellationDetail);document.getElementById('constellation-detail-modal').addEventListener('click',(e)=>{if(e.target===document.getElementById('constellation-detail-modal'))closeConstellationDetail();});document.getElementById('close-unlock-btn').addEventListener('click',closeConstellationUnlock);document.getElementById('save-quote-btn').addEventListener('click',saveQuote);document.getElementById('modal-close-btn').addEventListener('click',closeStarDetail);document.getElementById('star-modal').addEventListener('click',(e)=>{if(e.target===document.getElementById('star-modal'))closeStarDetail();});}
+    function initApp(){loadRecords();loadConstellations();loadQuotes();initBackgroundCanvas();initEventListeners();updateStarCount();updateConstellationCount();}
+    document.addEventListener('DOMContentLoaded',initApp);
+  </script>
+</body>
+</html>
